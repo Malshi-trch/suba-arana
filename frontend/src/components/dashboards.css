@@ -553,3 +553,34 @@
   background: #f8faf8;
   cursor: pointer;
 }
+
+.sa-edit-image-preview {
+  width: 180px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-top: 10px;
+  border: 1px solid #ddd;
+}
+
+.sa-save-property-btn {
+  min-width: 150px;
+  min-height: 44px;
+  padding: 12px 22px;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.sa-save-property-btn:hover {
+  transform: translateY(-1px);
+}
+
+.sa-save-property-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}

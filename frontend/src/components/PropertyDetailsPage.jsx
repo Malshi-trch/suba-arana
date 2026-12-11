@@ -65,10 +65,15 @@ const requestBooking = async (event) => {
     return;
   }
 
-  if (!checkIn || !checkOut || !nights) {
-    setMessage('Choose valid check-in and check-out dates.');
-    return;
-  }
+  if (!checkIn || !checkOut || !nights || checkOut <= checkIn) {
+  setMessage('Please select a valid check-in and check-out date.');
+  return;
+}
+
+if (checkIn < today) {
+  setMessage('Check-in date cannot be in the past.');
+  return;
+}
 
   if (Number(guests) < 1 || Number(guests) > 5) {
     setMessage('Guest count must be between 1 and 5.');
@@ -129,7 +134,11 @@ const handleImageError = (e) => {
           <h1>{property.name}</h1>
           <p className="sa-location"><MapPin size={17}/> {property.location} <span>·</span> Sri Lanka</p>
         </div>
-        <div className="sa-rating"><Star size={17} fill="currentColor"/> <strong>4.8</strong><span>Guest-loved stay</span></div>
+        <div className="sa-rating">
+          <ShieldCheck size={17}/>
+          <strong>Local Stay</strong>
+          <span>Sri Lankan hospitality</span>
+        </div>
       </section>
 
       
@@ -144,18 +153,18 @@ const handleImageError = (e) => {
 
   {/* Additional Property Images */}
   <div className="sa-gallery-side">
-    <img
-      src={property.image || fallback}
-      alt="Property interior"
-      onError={handleImageError}
-    />
+  <img
+    src={image}
+    alt="Property interior"
+    onError={handleImageError}
+  />
 
-    <img
-      src={property.image || fallback}
-      alt="Property room"
-      onError={handleImageError}
-    />
-  </div>
+  <img
+    src={image}
+    alt="Property room"
+    onError={handleImageError}
+  />
+</div>
 </section>
 
 

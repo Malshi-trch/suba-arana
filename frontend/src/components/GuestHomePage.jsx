@@ -68,6 +68,7 @@ export default function GuestHomePage({
   const [searchLocation, setSearchLocation] = useState('');
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
+  const [guestCount, setGuestCount] = useState(2);
   const [selectedPropertyType, setSelectedPropertyType] = useState('All');
   const [selectedRoomType, setSelectedRoomType] = useState('All');
   const [minPrice, setMinPrice] = useState('');
@@ -106,37 +107,18 @@ export default function GuestHomePage({
       setFetchError('');
 
       try {
-        const params = {};
-
-        if (searchLocation.trim()) {
-          params.search = searchLocation.trim();
-        }
-        if (selectedPropertyType !== 'All') {
-          params.type = selectedPropertyType;
-        }
-        if (selectedRoomType !== 'All') {
-          params.roomType = selectedRoomType;
-        }
-        if (minPrice !== '' && Number(minPrice) >= 0) {
-          params.minPrice = Number(minPrice);
-        }
-        if (maxPrice !== '' && Number(maxPrice) >= 0) {
-          params.maxPrice = Number(maxPrice);
-        }
-        if (selectedFacilities.length > 0) {
-          params.amenities = selectedFacilities.join(',');
-        }
-
-        const response = await api.get('/listings', { params });
-
-        if (!isCancelled) {
-          const rawList = Array.isArray(response.data) ? response.data : [];
-          const enrichedData = rawList.map((prop, index) => ({
-            ...prop,
-            ...getStableVisualMeta(prop._id, index)
-          }));
-          setProperties(enrichedData);
-        }
+        const response = await axios.get('http://localhost:5000/api/listings');
+        // Add mock visual coordinates and a default rating for the UI map/cards
+        const enrichedData = response.data.map((prop, index) => ({
+          ...prop,
+          rating: 4.8, 
+          reviews: Math.floor(Math.random() * 50) + 10,
+          coordinates: { 
+            top: `${Math.floor(Math.random() * 50) + 20}%`, 
+            left: `${Math.floor(Math.random() * 60) + 20}%` 
+          }
+        }));
+        setProperties(enrichedData);
       } catch (err) {
         if (!isCancelled) {
           setFetchError(
@@ -211,49 +193,56 @@ export default function GuestHomePage({
   const submitBookingRequest = async () => {
     const token = localStorage.getItem('token');
     const user = JSON.parse(localStorage.getItem('user'));
-
+    
     if (!token || user?.role !== 'guest') {
       alert('Please log in as a Traveler to book stays.');
       onNavigateToLogin();
       return;
     }
 
-    if (!checkIn || !checkOut) {
-      alert('Please select Check-In and Check-Out dates in the search bar first.');
-      return;
-    }
+  if (!selectedPropertyForBooking?._id) {
+    alert('Property information is unavailable.');
+    return;
+  }
 
+  if (!checkIn || !checkOut || checkOut <= checkIn) {
+    alert('Please select valid check-in and check-out dates.');
+    return;
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  if (checkIn < today) {
+    alert('Check-in date cannot be in the past.');
+    return;
+  }
+
+    // Calculate nights and price
     const start = new Date(checkIn);
     const end = new Date(checkOut);
     const nights = Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)));
     const calculatedTotal = selectedPropertyForBooking.basePrice * nights;
 
     try {
-      await axios.post(
-        'http://localhost:5000/api/bookings',
-        {
-          guestId: user.id,
-          listingId: selectedPropertyForBooking._id,
-          hostId: selectedPropertyForBooking.hostId,
-          checkIn: start,
-          checkOut: end,
-          totalPrice: calculatedTotal
-        },
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
-
+      await axios.post('http://localhost:5000/api/bookings', {
+        guestId: user.id,
+        listingId: selectedPropertyForBooking._id,
+        hostId: selectedPropertyForBooking.hostId,
+        checkIn: start,
+        checkOut: end,
+        totalPrice: calculatedTotal
+      }, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      
       alert(`Booking request sent successfully for ${selectedPropertyForBooking.name}!`);
       setSelectedPropertyForBooking(null);
     } catch (err) {
       alert('Failed to submit booking. Please try again later.');
     }
   };
-
-  const fallback =
-    'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80';
-
+   const fallback =
+  'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80';
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <header className="sa-site-header sticky top-0 z-30">
@@ -724,17 +713,11 @@ export default function GuestHomePage({
                       <div className="p-5 flex-1 flex flex-col justify-between">
                         <div>
                           <div className="flex justify-between items-start gap-2 mb-1">
-                            <h3 className="font-bold text-base text-slate-900">
-                              {property.name}
-                            </h3>
+                            <h3 className="font-bold text-base text-slate-900">{property.name}</h3>
                             <div className="flex items-center gap-1 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-lg shrink-0">
                               <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                              <span className="text-xs font-bold text-slate-800">
-                                {property.rating}
-                              </span>
-                              <span className="text-[11px] text-slate-500">
-                                ({property.reviews})
-                              </span>
+                              <span className="text-xs font-bold text-slate-800">{property.rating}</span>
+                              <span className="text-[11px] text-slate-500">({property.reviews})</span>
                             </div>
                           </div>
                           <p className="text-xs font-medium text-emerald-800 mb-2">
@@ -757,9 +740,7 @@ export default function GuestHomePage({
 
                         <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                           <div>
-                            <span className="text-lg font-bold text-slate-900">
-                              LKR {Number(property.basePrice || 0).toLocaleString()}
-                            </span>
+                            <span className="text-lg font-bold text-slate-900">LKR {property.basePrice.toLocaleString()}</span>
                             <span className="text-xs text-slate-500"> / night</span>
                           </div>
                           <div className="flex items-center gap-2">
@@ -836,6 +817,27 @@ export default function GuestHomePage({
                 <span className="font-semibold text-slate-800">
                   {checkOut || 'Not Selected'}
                 </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <label
+                  htmlFor="booking-guests"
+                  className="text-slate-500"
+                >
+                  Number of Guests:
+                </label>
+
+                <select
+                  id="booking-guests"
+                  value={guestCount}
+                  onChange={(e) => setGuestCount(Number(e.target.value))}
+                  className="border border-slate-300 rounded-lg px-3 py-2"
+                >
+                  {[1, 2, 3, 4, 5].map((count) => (
+                    <option key={count} value={count}>
+                      {count} {count === 1 ? 'Guest' : 'Guests'}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Platform Commission:</span>

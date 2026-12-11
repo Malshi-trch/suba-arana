@@ -224,6 +224,62 @@ router.get('/pending', [auth, requireRole(['admin'])], async (req, res) => {
   }
 });
 
+
+// PROTECTED (Host): Update an existing listing
+router.put(
+  '/host/:id',
+  [auth, requireRole(['host'])],
+  upload.single('image'),
+  async (req, res) => {
+    try {
+      const listing = await Listing.findById(req.params.id);
+
+      if (!listing) {
+        return res.status(404).json({
+          message: 'Property not found.'
+        });
+      }
+
+      // Ensure the host owns this property
+      if (listing.hostId.toString() !== req.user.id) {
+        return res.status(403).json({
+          message: 'You cannot edit another host\'s property.'
+        });
+      }
+
+      // Update property details
+      listing.name = req.body.name;
+      listing.type = req.body.type;
+      listing.location = req.body.location;
+      listing.roomType = req.body.roomType;
+      listing.basePrice = Number(req.body.basePrice);
+      listing.description = req.body.description;
+
+      // Parse amenities safely
+      if (req.body.amenities !== undefined) {
+        listing.amenities = JSON.parse(req.body.amenities);
+      }
+
+      // Replace image only when a new image is uploaded
+      if (req.file) {
+        listing.image = `/uploads/${req.file.filename}`;
+      }
+
+      const updatedListing = await listing.save();
+
+      res.json(updatedListing);
+
+    } catch (err) {
+      console.error('Listing update error:', err);
+
+      res.status(400).json({
+        message: err.message || 'Could not update property.'
+      });
+    }
+  }
+);
+
+
 // PROTECTED (Admin): Update a listing's status (Approve/Reject)
 router.put('/:id', [auth, requireRole(['admin'])], async (req, res) => {
   try {
