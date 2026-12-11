@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Home, Building2, CalendarDays, Clock3, Plus, LogOut, MapPin, Check, X,
   Wallet, TrendingUp, ArrowRight, RefreshCw, ChevronRight
@@ -12,6 +12,16 @@ const date = (value) => value ? new Date(value).toLocaleDateString('en-LK', { da
 const fallback = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80';
 const amenityOptions = ['Free Wi-Fi','Air Conditioning','Breakfast Included','Free Parking','Mountain View','Hot Water','Kitchen Access','Airport Shuttle'];
 
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const ALLOWED_IMAGE_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+
+const formatFileSize = (bytes) => {
+  if (!bytes) return '0 KB';
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
 export default function HostDashboard({ onLogout, onNavigateHome }) {
   const [tab, setTab] = useState('overview');
   const [listings, setListings] = useState([]);
@@ -20,11 +30,89 @@ export default function HostDashboard({ onLogout, onNavigateHome }) {
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [imageFile, setImageFile] = useState(null);
-  const [busyId, setBusyId] = useState('');
+  
+const [imageFile, setImageFile] = useState(null);
+
+// Image preview state
+const [imagePreview, setImagePreview] = useState('');
+
+// Image validation error
+const [imageError, setImageError] = useState('');
+
+// Form validation error
+const [formError, setFormError] = useState('');
+
+// Property editing state
+const [editingListing, setEditingListing] = useState(null);
+
+const [busyId, setBusyId] = useState('');
+
   const [bookingFilter, setBookingFilter] = useState('All');
   const [form, setForm] = useState({ name:'', type:'Homestay', location:'', roomType:'', basePrice:'', image:'', description:'', amenities:['Free Wi-Fi','Breakfast Included'] });
+  const fileInputRef = useRef(null);
   const user = useMemo(() => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } }, []);
+
+  // Clean up object URL when preview changes or component unmounts
+  useEffect(() => {
+    return () => {
+      if (imagePreview) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
+
+  const clearSelectedImage = () => {
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+    }
+    setImageFile(null);
+    setImagePreview('');
+    setImageError('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const closeFormModal = () => {
+    setShowForm(false);
+    setFormError('');
+    setImageError('');
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    setFormError('');
+
+    if (!file) {
+      clearSelectedImage();
+      return;
+    }
+
+    // 1. Validate file format (MIME type + extension)
+    const isValidMime = ALLOWED_IMAGE_TYPES.includes(file.type);
+    const isValidExt = ALLOWED_IMAGE_EXTENSIONS.test(file.name);
+
+    if (!isValidMime || !isValidExt) {
+      clearSelectedImage();
+      setImageError('Invalid file format. Please select a JPG, PNG, or WEBP image.');
+      return;
+    }
+
+    // 2. Validate maximum file size (5MB)
+    if (file.size > MAX_IMAGE_SIZE) {
+      clearSelectedImage();
+      setImageError(`Image size (${formatFileSize(file.size)}) exceeds the 5MB limit. Please choose a smaller image.`);
+      return;
+    }
+
+    // 3. Valid file -> generate preview
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+    }
+    setImageError('');
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
 
   const loadData = async () => {
     if (!user?.id) { setError('Please sign in again to access your host portal.'); setLoading(false); return; }
@@ -43,30 +131,30 @@ export default function HostDashboard({ onLogout, onNavigateHome }) {
 
   const pending = bookings.filter((b) => (b.bookingStatus || 'Pending') === 'Pending');
   const confirmed = bookings.filter((b) => b.bookingStatus === 'Confirmed');
- const bookingFilters = [
-  'All',
-  'Pending',
-  'Confirmed',
-  'Declined',
-  'Cancelled'
-];
+  const bookingFilters = [
+    'All',
+    'Pending',
+    'Confirmed',
+    'Declined',
+    'Cancelled'
+  ];
 
-const filteredBookings = bookings
-  .filter((booking) =>
-    bookingFilter === 'All' ||
-    booking.bookingStatus === bookingFilter
-  )
-  .sort((a, b) =>
-    new Date(b.createdAt) - new Date(a.createdAt)
-  );
+  const filteredBookings = bookings
+    .filter((booking) =>
+      bookingFilter === 'All' ||
+      booking.bookingStatus === bookingFilter
+    )
+    .sort((a, b) =>
+      new Date(b.createdAt) - new Date(a.createdAt)
+    );
 
-const bookingCounts = {
-  All: bookings.length,
-  Pending: pending.length,
-  Confirmed: confirmed.length,
-  Declined: bookings.filter(b => b.bookingStatus === 'Declined').length,
-  Cancelled: bookings.filter(b => b.bookingStatus === 'Cancelled').length
-};
+  const bookingCounts = {
+    All: bookings.length,
+    Pending: pending.length,
+    Confirmed: confirmed.length,
+    Declined: bookings.filter(b => b.bookingStatus === 'Declined').length,
+    Cancelled: bookings.filter(b => b.bookingStatus === 'Cancelled').length
+  };
   const earnings = confirmed.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
   const activeListings = listings.filter((l) => l.status === 'Active').length;
 
@@ -83,28 +171,68 @@ const bookingCounts = {
     ...current, amenities: current.amenities.includes(value) ? current.amenities.filter((item) => item !== value) : [...current.amenities, value]
   }));
 
+  const resetForm = () => {
+  setForm({
+    name: '',
+    type: 'Homestay',
+    location: '',
+    roomType: '',
+    basePrice: '',
+    image: '',
+    description: '',
+    amenities: ['Free Wi-Fi', 'Breakfast Included']
+  });
+
+  setImageFile(null);
+  setEditingListing(null);
+  setError('');
+};
+
+const openEditForm = (listing) => {
+  setEditingListing(listing);
+
+  setForm({
+    name: listing.name || '',
+    type: listing.type || 'Homestay',
+    location: listing.location || '',
+    roomType: listing.roomType || '',
+    basePrice: listing.basePrice || '',
+    image: listing.image || '',
+    description: listing.description || '',
+    amenities: Array.isArray(listing.amenities)
+      ? listing.amenities
+      : []
+  });
+
+  setImageFile(null);
+  setError('');
+  setShowForm(true);
+};
+
   const submitListing = async (event) => {
-  event.preventDefault();
+    event.preventDefault();
 
   if (!imageFile) {
     setError('Please select a property image.');
     return;
   }
 
-  setSaving(true);
-  setError('');
+    setSaving(true);
+    setError('');
+    setFormError('');
+    setImageError('');
 
-  try {
-    const formData = new FormData();
+    try {
+      const formData = new FormData();
 
-    formData.append('name', form.name);
-    formData.append('type', form.type);
-    formData.append('location', form.location);
-    formData.append('roomType', form.roomType);
-    formData.append('basePrice', form.basePrice);
-    formData.append('description', form.description);
-    formData.append('amenities', JSON.stringify(form.amenities));
-    formData.append('image', imageFile);
+      formData.append('name', form.name);
+      formData.append('type', form.type);
+      formData.append('location', form.location);
+      formData.append('roomType', form.roomType);
+      formData.append('basePrice', form.basePrice);
+      formData.append('description', form.description);
+      formData.append('amenities', JSON.stringify(form.amenities));
+      formData.append('image', imageFile);
 
     const response = await api.post('/listings', formData, {
       headers: {
@@ -116,32 +244,32 @@ const bookingCounts = {
 
     setShowForm(false);
 
-    setForm({
-      name: '',
-      type: 'Homestay',
-      location: '',
-      roomType: '',
-      basePrice: '',
-      image: '',
-      description: '',
-      amenities: ['Free Wi-Fi', 'Breakfast Included']
-    });
+      setForm({
+        name: '',
+        type: 'Homestay',
+        location: '',
+        roomType: '',
+        basePrice: '',
+        image: '',
+        description: '',
+        amenities: ['Free Wi-Fi', 'Breakfast Included']
+      });
 
-    setImageFile(null);
-    setTab('properties');
+      clearSelectedImage();
+      setTab('properties');
 
-  } catch (err) {
-    console.error('Property upload error:', err);
+    } catch (err) {
+      console.error('Property upload error:', err);
 
-    setError(
-      err.response?.data?.message ||
-      'Could not upload property. Please try again.'
-    );
+      setFormError(
+        err.response?.data?.message ||
+        'Could not upload property. Please try again.'
+      );
 
-  } finally {
-    setSaving(false);
-  }
-};
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const tabs = [
     { id:'overview', label:'Overview', icon:Home },
@@ -152,17 +280,17 @@ const bookingCounts = {
 
   return <div className="sa-dashboard">
     <header className="sa-dash-nav">
-<button className="sa-brand" onClick={onNavigateHome} aria-label="Suba-Arana home">
-  <img
-    src="/suba-arana-emblem.png"
-    alt="Suba-Arana Logo"
-    className="sa-dashboard-logo"
-  />
-  <span className="sa-brand-copy">
-    <strong>Suba-Arana</strong>
-    <small>සුබ අරණ · ශ්‍රී ලාංකීය නවාතැන්</small>
-  </span>
-</button>
+      <button className="sa-brand" onClick={onNavigateHome} aria-label="Suba-Arana home">
+        <img
+          src="/suba-arana-emblem.png"
+          alt="Suba-Arana Logo"
+          className="sa-dashboard-logo"
+        />
+        <span className="sa-brand-copy">
+          <strong>Suba-Arana</strong>
+          <small>සුබ අරණ · ශ්‍රී ලාංකීය නවාතැන්</small>
+        </span>
+      </button>
       <div className="sa-nav-right"><span className="sa-host-pill"><span/> HOST PORTAL</span><span className="sa-avatar">{(user?.name || 'H').slice(0,1).toUpperCase()}</span><span className="sa-nav-user">{user?.name || 'Host'}</span><button className="sa-icon-button" onClick={onLogout} title="Sign out"><LogOut size={18}/></button></div>
     </header>
     <main className="sa-dash-main">
@@ -187,48 +315,48 @@ const bookingCounts = {
             <section className="sa-panel sa-host-side"><span className="sa-kicker">YOUR HOSTING SNAPSHOT</span><h2>Local hospitality, made simple.</h2><p>Keep your property information up to date and respond to guest requests promptly.</p><div className="sa-host-side-stat"><span><Building2 size={17}/> Listed properties</span><strong>{listings.length}</strong></div><div className="sa-host-side-stat"><span><Check size={17}/> Confirmed stays</span><strong>{confirmed.length}</strong></div><button className="sa-dark-wide" onClick={()=>setTab('properties')}>Manage my properties <ChevronRight size={16}/></button></section>
           </div>
         </>}
-      {tab === 'reservations' && (
-  <section className="sa-panel">
-    <div className="sa-panel-heading">
-      <div>
-        <span className="sa-kicker">GUEST RELATIONSHIPS</span>
-        <h2>Reservations & check-ins</h2>
-      </div>
-      <span className="sa-muted">
-        {bookings.length} total bookings
-      </span>
-    </div>
+        {tab === 'reservations' && (
+          <section className="sa-panel">
+            <div className="sa-panel-heading">
+              <div>
+                <span className="sa-kicker">GUEST RELATIONSHIPS</span>
+                <h2>Reservations & check-ins</h2>
+              </div>
+              <span className="sa-muted">
+                {bookings.length} total bookings
+              </span>
+            </div>
 
-    <div className="sa-booking-filters">
-      {bookingFilters.map((filter) => (
-        <button
-          key={filter}
-          className={bookingFilter === filter ? 'active' : ''}
-          onClick={() => setBookingFilter(filter)}
-        >
-          {filter}
-          <span>{bookingCounts[filter]}</span>
-        </button>
-      ))}
-    </div>
+            <div className="sa-booking-filters">
+              {bookingFilters.map((filter) => (
+                <button
+                  key={filter}
+                  className={bookingFilter === filter ? 'active' : ''}
+                  onClick={() => setBookingFilter(filter)}
+                >
+                  {filter}
+                  <span>{bookingCounts[filter]}</span>
+                </button>
+              ))}
+            </div>
 
-    {filteredBookings.length > 0 ? (
-      filteredBookings.map((booking) => (
-        <HostBooking
-          key={booking._id}
-          booking={booking}
-          onUpdate={updateBooking}
-          busy={busyId === booking._id}
-        />
-      ))
-    ) : (
-      <EmptyHost
-        title="No reservations found"
-        text={`There are no ${bookingFilter.toLowerCase()} reservations.`}
-      />
-    )}
-  </section>
-)}
+            {filteredBookings.length > 0 ? (
+              filteredBookings.map((booking) => (
+                <HostBooking
+                  key={booking._id}
+                  booking={booking}
+                  onUpdate={updateBooking}
+                  busy={busyId === booking._id}
+                />
+              ))
+            ) : (
+              <EmptyHost
+                title="No reservations found"
+                text={`There are no ${bookingFilter.toLowerCase()} reservations.`}
+              />
+            )}
+          </section>
+        )}
         {tab==='properties' && <section className="sa-panel"><div className="sa-panel-heading"><div><span className="sa-kicker">YOUR PLACES</span><h2>My properties</h2></div><button className="sa-primary-btn" onClick={()=>setShowForm(true)}><Plus size={16}/> Add property</button></div>
           {listings.length ? <div className="sa-property-grid">{listings.map((listing)=><article className="sa-property-card" key={listing._id}>
   <img
@@ -301,15 +429,15 @@ function HostBooking({ booking, onUpdate, busy }) {
     <article className="sa-host-booking sa-host-booking-modern">
 
       <div className="sa-host-property-image">
-  <img
-src={getImageUrl(listing.image) || fallback}
-    alt={listing.name || 'Property'}
-    onError={(e) => {
-      e.currentTarget.onerror = null;
-      e.currentTarget.src = fallback;
-    }}
-  />
-</div>
+        <img
+          src={getImageUrl(listing.image) || fallback}
+          alt={listing.name || 'Property'}
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = fallback;
+          }}
+        />
+      </div>
 
       <div className="sa-host-booking-main">
         <div className="sa-host-booking-title">
