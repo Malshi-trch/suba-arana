@@ -30,8 +30,23 @@ export default function HostDashboard({ onLogout, onNavigateHome }) {
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [imageFile, setImageFile] = useState(null);
-  const [busyId, setBusyId] = useState('');
+  
+const [imageFile, setImageFile] = useState(null);
+
+// Image preview state
+const [imagePreview, setImagePreview] = useState('');
+
+// Image validation error
+const [imageError, setImageError] = useState('');
+
+// Form validation error
+const [formError, setFormError] = useState('');
+
+// Property editing state
+const [editingListing, setEditingListing] = useState(null);
+
+const [busyId, setBusyId] = useState('');
+
   const [bookingFilter, setBookingFilter] = useState('All');
   const [form, setForm] = useState({ name:'', type:'Homestay', location:'', roomType:'', basePrice:'', image:'', description:'', amenities:['Free Wi-Fi','Breakfast Included'] });
   const fileInputRef = useRef(null);
