@@ -1,13 +1,13 @@
 // Colors, fonts and sizes taken from the Suba-Arana Stitch design system.
 export const Colors = {
-  primary: "#183B2B",          // Deep Ceylon Forest Green
+  primary: "#183B2B", // Deep Ceylon Forest Green
   primaryContainer: "#245447", // Secondary Forest Green (pressed state)
   onPrimary: "#FFFFFF",
   onPrimaryContainer: "#FAF7F2",
-  gold: "#C69A3B",            // Temple Gold
-  background: "#FAF7F2",      // Warm Cream
+  gold: "#C69A3B", // Temple Gold
+  background: "#FAF7F2", // Warm Cream
   card: "#FFFFFF",
-  field: "#FCF9F4",           // input background
+  field: "#FCF9F4", // input background
   border: "#E5E2DD",
   text: "#1C201C",
   textMuted: "#58615B",
@@ -16,7 +16,7 @@ export const Colors = {
   errorBg: "#FEE2E2",
 };
 
-// Font family names registered in app/_layout.tsx
+// Font family names. We register these fonts in app/_layout.tsx (Step 9).
 export const Fonts = {
   display: "PlayfairDisplay_700Bold",
   headline: "PlayfairDisplay_600SemiBold",
