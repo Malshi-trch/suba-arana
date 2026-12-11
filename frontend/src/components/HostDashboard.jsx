@@ -21,6 +21,7 @@ export default function HostDashboard({ onLogout, onNavigateHome }) {
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [imageFile, setImageFile] = useState(null);
+  const [editingListing, setEditingListing] = useState(null);
   const [busyId, setBusyId] = useState('');
   const [bookingFilter, setBookingFilter] = useState('All');
   const [form, setForm] = useState({ name:'', type:'Homestay', location:'', roomType:'', basePrice:'', image:'', description:'', amenities:['Free Wi-Fi','Breakfast Included'] });
@@ -83,13 +84,51 @@ const bookingCounts = {
     ...current, amenities: current.amenities.includes(value) ? current.amenities.filter((item) => item !== value) : [...current.amenities, value]
   }));
 
+  const resetForm = () => {
+  setForm({
+    name: '',
+    type: 'Homestay',
+    location: '',
+    roomType: '',
+    basePrice: '',
+    image: '',
+    description: '',
+    amenities: ['Free Wi-Fi', 'Breakfast Included']
+  });
+
+  setImageFile(null);
+  setEditingListing(null);
+  setError('');
+};
+
+const openEditForm = (listing) => {
+  setEditingListing(listing);
+
+  setForm({
+    name: listing.name || '',
+    type: listing.type || 'Homestay',
+    location: listing.location || '',
+    roomType: listing.roomType || '',
+    basePrice: listing.basePrice || '',
+    image: listing.image || '',
+    description: listing.description || '',
+    amenities: Array.isArray(listing.amenities)
+      ? listing.amenities
+      : []
+  });
+
+  setImageFile(null);
+  setError('');
+  setShowForm(true);
+};
+
   const submitListing = async (event) => {
   event.preventDefault();
 
-  if (!imageFile) {
-    setError('Please select a property image.');
-    return;
-  }
+  if (!editingListing && !imageFile) {
+  setError('Please select a property image.');
+  return;
+}
 
   setSaving(true);
   setError('');
@@ -106,14 +145,22 @@ const bookingCounts = {
     formData.append('amenities', JSON.stringify(form.amenities));
     formData.append('image', imageFile);
 
-    const response = await api.post('/listings', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data'
-      }
-    });
+    if (imageFile) {
+  formData.append('image', imageFile);
+}
+const response = editingListing
+  ? await api.put(`/listings/host/${editingListing._id}`, formData)
+  : await api.post('/listings', formData);
 
-    setListings((items) => [response.data, ...items]);
-
+if (editingListing) {
+  setListings((items) =>
+    items.map((item) =>
+      item._id === editingListing._id ? response.data : item
+    )
+  );
+} else {
+  setListings((items) => [response.data, ...items]);
+}
     setShowForm(false);
 
     setForm({
@@ -239,14 +286,23 @@ src={getImageUrl(listing.image) || fallback}
     e.currentTarget.src = fallback;
   }}
 />
-<div className="sa-property-body"><div className="sa-property-top"><span className={`sa-status ${String(listing.status).toLowerCase().replace(/\s/g,'-')}`}>{listing.status||'Pending Approval'}</span><small>{listing.type}</small></div><h3>{listing.name}</h3><p><MapPin size={14}/>{listing.location}</p><div className="sa-property-price"><strong>{money(listing.basePrice)}</strong><small> / night</small></div></div></article>)}</div> : <EmptyHost title="Add your first property" text="Share your homestay with travellers looking for authentic local experiences." action={()=>setShowForm(true)}/>}
+<div className="sa-property-body"><div className="sa-property-top"><span className={`sa-status ${String(listing.status).toLowerCase().replace(/\s/g,'-')}`}>{listing.status||'Pending Approval'}</span><small>{listing.type}</small></div><h3>{listing.name}</h3><p><MapPin size={14}/>{listing.location}</p><div className="sa-property-price"><strong>{money(listing.basePrice)}</strong><small> / night</small></div>
+<button
+    type="button"
+    className="sa-outline-btn"
+    onClick={() => openEditForm(listing)}
+  >
+    Edit Property
+  </button>
+  </div></article>)}</div> : <EmptyHost title="Add your first property" text="Share your homestay with travellers looking for authentic local experiences." action={()=>setShowForm(true)}/>}
         </section>}
         {tab==='earnings' && <section className="sa-panel"><div className="sa-panel-heading"><div><span className="sa-kicker">HOST FINANCIALS</span><h2>Booking earnings overview</h2></div></div><div className="sa-earnings-hero"><span><TrendingUp size={20}/></span><div><small>CONFIRMED BOOKING VALUE</small><strong>{money(earnings)}</strong><p>Calculated from confirmed reservations in your account.</p></div></div><div className="sa-earnings-row"><span>Confirmed reservations</span><strong>{confirmed.length}</strong></div><div className="sa-earnings-row"><span>Pending requests</span><strong>{pending.length}</strong></div><div className="sa-earnings-row"><span>All reservations</span><strong>{bookings.length}</strong></div><p className="sa-disclaimer">This is a booking-value summary, not a verified payout statement. Payment settlement is not connected in the current backend.</p></section>}
       </>}
     </main>
     <footer className="sa-dash-footer"><span>© {new Date().getFullYear()} Suba-Arana · Host community</span><span>Thoughtful stays. Local connections.</span></footer>
 
-    {showForm && <div className="sa-modal-backdrop" role="presentation" onMouseDown={(e)=>{if(e.target===e.currentTarget)setShowForm(false);}}><section className="sa-modal" role="dialog" aria-modal="true" aria-labelledby="sa-add-property-title"><div className="sa-modal-head"><div><span className="sa-kicker">WELCOME GUESTS TO YOUR HOME</span><h2 id="sa-add-property-title">Add a property</h2></div><button className="sa-icon-button" onClick={()=>setShowForm(false)}><X size={19}/></button></div><form onSubmit={submitListing} className="sa-form-grid">
+    {showForm && <div className="sa-modal-backdrop" role="presentation" onMouseDown={(e)=>{if(e.target===e.currentTarget)setShowForm(false);}}><section className="sa-modal" role="dialog" aria-modal="true" aria-labelledby="sa-add-property-title"><div className="sa-modal-head"><div><span className="sa-kicker">WELCOME GUESTS TO YOUR HOME</span>
+    <h2 id="sa-add-property-title">{editingListing ? 'Edit Property' : 'Add a Property'}</h2></div><button className="sa-icon-button" onClick={()=>setShowForm(false)}><X size={19}/></button></div><form onSubmit={submitListing} className="sa-form-grid">
       <label>PROPERTY NAME<input required value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} placeholder="e.g. Hill Country Tea Bungalow"/></label>
       <label>PROPERTY TYPE<select value={form.type} onChange={(e)=>setForm({...form,type:e.target.value})}><option>Homestay</option><option>Guest House</option><option>Villa</option><option>Bungalow</option><option>Eco Lodge</option></select></label>
       <label>LOCATION<input required value={form.location} onChange={(e)=>setForm({...form,location:e.target.value})} placeholder="Ella, Sri Lanka"/></label>
@@ -258,7 +314,6 @@ src={getImageUrl(listing.image) || fallback}
   <input
     type="file"
     accept="image/jpeg,image/png,image/webp"
-    required
     onChange={(e) => {
       const file = e.target.files?.[0];
 
@@ -275,7 +330,13 @@ src={getImageUrl(listing.image) || fallback}
       setImageFile(file);
     }}
   />
-
+{!imageFile && editingListing?.image && (
+  <img
+    src={getImageUrl(editingListing.image) || fallback}
+    alt="Current property"
+    className="sa-edit-image-preview"
+  />
+)}
   <small>Choose JPG, PNG or WEBP. Maximum size: 5MB.</small>
 
   {imageFile && (
@@ -286,8 +347,24 @@ src={getImageUrl(listing.image) || fallback}
 </label>
       <label className="sa-form-full">DESCRIPTION<textarea required rows="3" value={form.description} onChange={(e)=>setForm({...form,description:e.target.value})} placeholder="Describe your property and the experience guests can enjoy."/></label>
       <div className="sa-form-full"><span className="sa-field-label">AMENITIES</span><div className="sa-amenity-picks">{amenityOptions.map((item)=><label key={item}><input type="checkbox" checked={form.amenities.includes(item)} onChange={()=>toggleAmenity(item)}/>{item}</label>)}</div></div>
-      <div className="sa-form-actions sa-form-full"><button type="button" className="sa-outline-btn" onClick={()=>setShowForm(false)}>Cancel</button><button type="submit" className="sa-primary-btn" disabled={saving}>{saving?'Submitting…':'Submit for approval'} <ArrowRight size={15}/></button></div>
-    </form><p className="sa-form-note">Your listing will be reviewed by Suba-Arana administrators before it appears publicly.</p></section></div>}
+      <div className="sa-form-actions sa-form-full"><button type="button" className="sa-outline-btn" onClick={()=>setShowForm(false)}>Cancel</button>
+      <button
+        type="submit"
+        className="sa-button sa-button-primary sa-save-property-btn"
+        disabled={saving}
+      >
+        {saving
+          ? 'Saving...'
+          : editingListing
+            ? 'Save Changes'
+            : 'Submit for approval'}
+      </button>
+       </div>
+    </form><p className="sa-form-note">
+  {editingListing
+    ? 'Your property details will be updated.'
+    : 'Your listing will be reviewed by Suba-Arana administrators before it appears publicly.'}
+</p></section></div>}
   </div>;
 }
 
