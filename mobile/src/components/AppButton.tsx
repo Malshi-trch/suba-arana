@@ -1,5 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
+import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import { Colors, Fonts, Radius } from "../constants/theme";
 
 type Props = { title: string; onPress: () => void; loading?: boolean };
@@ -10,14 +10,21 @@ export default function AppButton({ title, onPress, loading }: Props) {
       onPress={onPress}
       disabled={loading}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.button, (pressed || loading) && styles.pressed]}
+      style={({ pressed }) => [
+        styles.button,
+        (pressed || loading) && styles.pressed,
+      ]}
     >
       {loading ? (
         <ActivityIndicator color={Colors.onPrimary} />
       ) : (
         <>
           <Text style={styles.text}>{title}</Text>
-          <MaterialIcons name="arrow-forward" size={18} color={Colors.onPrimary} />
+          <MaterialIcons
+            name="arrow-forward"
+            size={18}
+            color={Colors.onPrimary}
+          />
         </>
       )}
     </Pressable>
