@@ -9,7 +9,11 @@ type Props<T extends string> = {
 };
 
 // Segmented control (Guest | Host | Admin) from the design.
-export default function RoleTabs<T extends string>({ options, selected, onChange }: Props<T>) {
+export default function RoleTabs<T extends string>({
+  options,
+  selected,
+  onChange,
+}: Props<T>) {
   return (
     <View style={styles.row} accessibilityRole="tablist">
       {options.map((o) => {
@@ -22,7 +26,9 @@ export default function RoleTabs<T extends string>({ options, selected, onChange
             accessibilityState={{ selected: active }}
             style={[styles.tab, active && styles.tabActive]}
           >
-            <Text style={[styles.text, active && styles.textActive]}>{o.label}</Text>
+            <Text style={[styles.text, active && styles.textActive]}>
+              {o.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -40,7 +46,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  tab: { flex: 1, paddingVertical: 9, paddingHorizontal: 4, borderRadius: 8, alignItems: "center" },
+  tab: {
+    flex: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    alignItems: "center",
+  },
   tabActive: {
     backgroundColor: Colors.card,
     shadowColor: "#000",
@@ -49,6 +61,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
-  text: { fontFamily: Fonts.label, fontSize: 12, color: Colors.textMuted, textAlign: "center" },
+  text: {
+    fontFamily: Fonts.label,
+    fontSize: 12,
+    color: Colors.textMuted,
+    textAlign: "center",
+  },
   textActive: { color: Colors.primary },
 });

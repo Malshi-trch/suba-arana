@@ -1,17 +1,31 @@
-import { ComponentProps, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
+import { ComponentProps, useState } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  TextInputProps,
+  View,
+} from "react-native";
 import { Colors, Fonts, Radius } from "../constants/theme";
 
 type Props = TextInputProps & {
   label: string;
   error?: string;
   icon?: ComponentProps<typeof MaterialIcons>["name"]; // icon on the left
-  isPassword?: boolean;                                   // adds the show/hide eye
-  rightLabel?: { text: string; onPress: () => void };     // e.g. "Forgot?"
+  isPassword?: boolean; // adds the show/hide eye
+  rightLabel?: { text: string; onPress: () => void }; // e.g. "Forgot?"
 };
 
-export default function AppInput({ label, error, icon, isPassword, rightLabel, ...rest }: Props) {
+export default function AppInput({
+  label,
+  error,
+  icon,
+  isPassword,
+  rightLabel,
+  ...rest
+}: Props) {
   const [hidden, setHidden] = useState(true);
   const [focused, setFocused] = useState(false);
 
@@ -26,8 +40,21 @@ export default function AppInput({ label, error, icon, isPassword, rightLabel, .
         )}
       </View>
 
-      <View style={[styles.field, focused && styles.fieldFocused, !!error && styles.fieldError]}>
-        {icon && <MaterialIcons name={icon} size={20} color={Colors.icon} style={styles.leftIcon} />}
+      <View
+        style={[
+          styles.field,
+          focused && styles.fieldFocused,
+          !!error && styles.fieldError,
+        ]}
+      >
+        {icon && (
+          <MaterialIcons
+            name={icon}
+            size={20}
+            color={Colors.icon}
+            style={styles.leftIcon}
+          />
+        )}
         <TextInput
           style={styles.input}
           placeholderTextColor={Colors.icon}
@@ -39,8 +66,16 @@ export default function AppInput({ label, error, icon, isPassword, rightLabel, .
           {...rest}
         />
         {isPassword && (
-          <Pressable onPress={() => setHidden(!hidden)} hitSlop={10} accessibilityLabel="Show or hide password">
-            <MaterialIcons name={hidden ? "visibility" : "visibility-off"} size={20} color={Colors.icon} />
+          <Pressable
+            onPress={() => setHidden(!hidden)}
+            hitSlop={10}
+            accessibilityLabel="Show or hide password"
+          >
+            <MaterialIcons
+              name={hidden ? "visibility" : "visibility-off"}
+              size={20}
+              color={Colors.icon}
+            />
           </Pressable>
         )}
       </View>
@@ -52,7 +87,11 @@ export default function AppInput({ label, error, icon, isPassword, rightLabel, .
 
 const styles = StyleSheet.create({
   wrapper: { gap: 6 },
-  labelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  labelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   label: { fontFamily: Fonts.label, fontSize: 12, color: Colors.text },
   rightLabel: { fontFamily: Fonts.label, fontSize: 12, color: Colors.primary },
   field: {
@@ -67,6 +106,12 @@ const styles = StyleSheet.create({
   fieldFocused: { borderColor: Colors.primary, borderWidth: 1.5 },
   fieldError: { borderColor: Colors.error },
   leftIcon: { marginRight: 10 },
-  input: { flex: 1, paddingVertical: 11, fontFamily: Fonts.body, fontSize: 14, color: Colors.text },
+  input: {
+    flex: 1,
+    paddingVertical: 11,
+    fontFamily: Fonts.body,
+    fontSize: 14,
+    color: Colors.text,
+  },
   error: { fontFamily: Fonts.body, fontSize: 12, color: Colors.error },
 });
