@@ -92,7 +92,7 @@ export default function GuestHomePage({
     maxPrice !== '' &&
     Number(minPrice) > Number(maxPrice);
 
-  // 2. Fetch filtered properties from Backend Search & Filter API
+   // 2. Fetch filtered properties from Backend Search & Filter API
   useEffect(() => {
     if (isInvalidPriceRange) {
       setProperties([]);
@@ -107,18 +107,27 @@ export default function GuestHomePage({
       setFetchError('');
 
       try {
-        const response = await axios.get('http://localhost:5000/api/listings');
-        // Add mock visual coordinates and a default rating for the UI map/cards
-        const enrichedData = response.data.map((prop, index) => ({
+        const params = {};
+        if (searchLocation.trim()) params.location = searchLocation.trim();
+        if (selectedPropertyType !== 'All') params.propertyType = selectedPropertyType;
+        if (selectedRoomType !== 'All') params.roomType = selectedRoomType;
+        if (minPrice !== '') params.minPrice = minPrice;
+        if (maxPrice !== '') params.maxPrice = maxPrice;
+        if (selectedFacilities.length > 0) {
+          params.amenities = selectedFacilities.join(',');
+        }
+
+        const response = await api.get('/listings', { params });
+        const list = Array.isArray(response.data) ? response.data : [];
+
+        const enrichedData = list.map((prop, index) => ({
           ...prop,
-          rating: 4.8, 
-          reviews: Math.floor(Math.random() * 50) + 10,
-          coordinates: { 
-            top: `${Math.floor(Math.random() * 50) + 20}%`, 
-            left: `${Math.floor(Math.random() * 60) + 20}%` 
-          }
+          ...getStableVisualMeta(prop._id, index)
         }));
-        setProperties(enrichedData);
+
+        if (!isCancelled) {
+          setProperties(enrichedData);
+        }
       } catch (err) {
         if (!isCancelled) {
           setFetchError(
@@ -146,6 +155,7 @@ export default function GuestHomePage({
     selectedFacilities,
     isInvalidPriceRange
   ]);
+
 
   useEffect(() => {
     localStorage.setItem('suba-arana-favorites', JSON.stringify(favorites));
@@ -740,7 +750,10 @@ export default function GuestHomePage({
 
                         <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                           <div>
-                            <span className="text-lg font-bold text-slate-900">LKR {property.basePrice.toLocaleString()}</span>
+                            <span className="text-lg font-bold text-slate-900">
+                            LKR {Number(property.basePrice || 0).toLocaleString()}
+                            </span>
+
                             <span className="text-xs text-slate-500"> / night</span>
                           </div>
                           <div className="flex items-center gap-2">

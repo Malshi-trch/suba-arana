@@ -50,11 +50,11 @@ router.post('/', [auth, requireRole(['guest'])], async (req, res) => {
         message: 'Guest count must be between 1 and 5.'
       });
     }
-
     const listing = await Listing.findOne({
       _id: listingId,
-      status: 'Active'
+      status: { $in: ['Approved', 'Active'] }
     });
+
 
     if (!listing) {
       return res.status(404).json({
