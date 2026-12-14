@@ -12,14 +12,24 @@ router.use(auth, requireRole(['admin']));
 router.get('/overview', async (req, res) => {
   try {
     const [
-      totalUsers, guestUsers, hostUsers, activeListings, pendingListings,
-      totalBookings, confirmedBookings, confirmedValue
+      totalUsers,
+      guestUsers,
+      hostUsers,
+      approvedListings,
+      pendingListings,
+      rejectedListings,
+      inactiveListings,
+      totalBookings,
+      confirmedBookings,
+      confirmedValue
     ] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ role: 'guest' }),
       User.countDocuments({ role: 'host' }),
-      Listing.countDocuments({ status: 'Active' }),
-      Listing.countDocuments({ status: 'Pending Approval' }),
+      Listing.countDocuments({ status: 'Approved' }),
+      Listing.countDocuments({ status: 'Pending' }),
+      Listing.countDocuments({ status: 'Rejected' }),
+      Listing.countDocuments({ status: 'Inactive' }),
       Booking.countDocuments(),
       Booking.countDocuments({ bookingStatus: 'Confirmed' }),
       Booking.aggregate([
@@ -29,8 +39,16 @@ router.get('/overview', async (req, res) => {
     ]);
 
     res.json({
-      totalUsers, guestUsers, hostUsers, activeListings, pendingListings,
-      totalBookings, confirmedBookings,
+      totalUsers,
+      guestUsers,
+      hostUsers,
+      activeListings: approvedListings,
+      approvedListings,
+      pendingListings,
+      rejectedListings,
+      inactiveListings,
+      totalBookings,
+      confirmedBookings,
       confirmedBookingValue: confirmedValue[0]?.total || 0
     });
   } catch (error) {

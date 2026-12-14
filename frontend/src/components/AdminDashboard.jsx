@@ -52,14 +52,31 @@ export default function AdminDashboard({onLogout,onNavigateHome}) {
   };
   useEffect(()=>{loadData()},[]);
 
-  const decideListing=async(id,status)=>{
-    setBusyId(id);setError('');
-    try{
-      await api.put(`/listings/${id}`,{status});
-      setListings(items=>items.filter(item=>item._id!==id));
-      setOverview(current=>current?{...current,pendingListings:Math.max(0,(current.pendingListings||0)-1),activeListings:status==='Active'?(current.activeListings||0)+1:current.activeListings}:current);
-    }catch(err){setError(err.response?.data?.message||'Unable to update this property.')}
-    finally{setBusyId('')}
+   const decideListing = async (id, status) => {
+    setBusyId(id);
+    setError('');
+    const validStatus = status === 'Active' ? 'Approved' : status;
+
+    try {
+      await api.patch(`/listings/${id}/status`, { status: validStatus });
+      setListings((items) => items.filter((item) => item._id !== id));
+      setOverview((current) =>
+        current
+          ? {
+              ...current,
+              pendingListings: Math.max(0, (current.pendingListings || 0) - 1),
+              activeListings:
+                validStatus === 'Approved'
+                  ? (current.activeListings || 0) + 1
+                  : current.activeListings
+            }
+          : current
+      );
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to update this property.');
+    } finally {
+      setBusyId('');
+    }
   };
 
   const filteredUsers=users.filter(item=>{
